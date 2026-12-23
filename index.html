@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>國中 2000 單字漫畫館｜108 課綱主題分類與多題型測驗</title>
+  <meta name="description" content="專為台灣國中生設計的 108 課綱英語 2,000 單字學習 App：以會考 1,316 字為基底補齊基礎 1,200 與進階 800 字，提供 12 大生活主題分類、雙角色小雞漫畫對話、真人美式發音與多題型非拼字測驗。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23FFD43B' stroke='%231C1917' stroke-width='4'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='34'%3E%F0%9F%90%A5%3C/text%3E%3C/svg%3E" />
+  <link rel="preload" as="image" href="assets/student-avatar.webp" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="hero-card">
+      <div class="hero-grid">
+        <div class="hero-main">
+          <div class="hero-top-row">
+            <div class="brand-wrap">
+              <h1 class="brand-title">國中 2000 單字漫畫館</h1>
+              <span class="edition-tag" id="headerCountBadge">108 課綱 · 載入中…</span>
+            </div>
+            <nav class="mode-nav" aria-label="主要功能切換">
+              <button id="btnModeTopics" type="button" class="comic-btn btn-nav active">🗂️ 主題總覽</button>
+              <button id="btnModeStudy" type="button" class="comic-btn btn-nav">📖 漫畫字卡</button>
+              <button id="btnModeQuiz" type="button" class="comic-btn btn-nav">🎯 多題型測驗</button>
+              <button id="btnOpenVoice" type="button" class="comic-btn btn-tool">🎙️ 語音</button>
+              <button id="btnOpenBackup" type="button" class="comic-btn btn-tool">💾 備份</button>
+            </nav>
+          </div>
+          <p class="hero-subtitle">
+            以會考 1,316 字為基底，完整補齊教育部 <strong>108 課綱基礎 1,200 ＋ 進階 800 字</strong>；依 <strong>12 大生活與學科主題</strong>系統記憶，搭配小雞雙段漫畫對話、真人發音與 <strong>5 種非拼字題型＋綜合混考</strong>。
+          </p>
+        </div>
+        <div class="hero-art">
+          <img src="assets/hero-banner.webp" alt="國中生與戴眼鏡黃色小雞一起複習英文單字的漫畫插畫" width="800" height="450" />
+        </div>
+      </div>
+
+      <!-- Progress Strip -->
+      <div class="progress-strip">
+        <div class="stat-pills">
+          <span class="stat-item">📚 總字庫 <strong id="statTotal">0</strong></span>
+          <span class="stat-item">⭐ 收藏 <strong id="statFav" class="num-amber">0</strong></span>
+          <span class="stat-item">📌 需練習 <strong id="statPractice" class="num-coral">0</strong></span>
+          <span class="stat-item">✅ 已學會 <strong id="statMastered" class="num-teal">0</strong></span>
+        </div>
+        <div class="progress-meter-wrap" aria-label="總學習進度">
+          <div class="progress-track">
+            <div id="progressBar" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <span id="progressPct" class="progress-pct">0%</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- VIEW 1: TOPICS HUB -->
+    <section id="topicsView" class="view-section">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">🗂️ 12 大生活與學科主題</h2>
+          <p class="section-desc">挑選一個主題開始背單字，或直接點選「測驗此主題」練手！</p>
+        </div>
+        <div class="tier-quick-bar" id="topicHubTierBar" role="group" aria-label="依課綱分級篩選主題字數">
+          <button type="button" class="tier-chip active" data-hub-tier="ALL">全部（2,399）</button>
+          <button type="button" class="tier-chip" data-hub-tier="MOE2000">108 課綱 2000</button>
+          <button type="button" class="tier-chip" data-hub-tier="基礎 1200">基礎 1200</button>
+          <button type="button" class="tier-chip" data-hub-tier="進階 800">進階 800</button>
+          <button type="button" class="tier-chip" data-hub-tier="會考補充">會考補充</button>
+        </div>
+      </div>
+      <div id="topicsGrid" class="topics-grid">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- VIEW 2: STUDY VIEW -->
+    <main id="studyView" class="view-section hidden">
+      <section class="filter-panel">
+        <div class="filter-row-top">
+          <div class="search-wrap">
+            <span class="search-icon" aria-hidden="true">🔍</span>
+            <input
+              id="searchInput"
+              type="search"
+              placeholder="搜尋英文單字、中文釋義、例句（例如：abroad、夜市、chopsticks）"
+              class="search-input"
+              autocomplete="off"
+            />
+          </div>
+          <div class="filter-toggles">
+            <button id="btnFilterUnmastered" type="button" class="comic-btn btn-chip active" title="自動跳過已標記學會、需練習或收藏的單字">⏭️ 跳過已標記</button>
+            <button id="btnFilterPractice" type="button" class="comic-btn btn-chip">📌 需練習</button>
+            <button id="btnFilterFav" type="button" class="comic-btn btn-chip">⭐ 收藏</button>
+            <button id="btnToggleLayout" type="button" class="comic-btn btn-chip btn-sky" title="切換單張精讀或每頁 6 張列表">📋 改看列表</button>
+          </div>
+        </div>
+
+        <div class="filter-row-selects">
+          <div class="tier-pills" id="tierTabs" role="tablist" aria-label="課綱分級">
+            <!-- Populated dynamically -->
+          </div>
+          <div class="select-group">
+            <label class="select-label" for="topicSelect">🗂️ 主題</label>
+            <select id="topicSelect" class="comic-select"></select>
+          </div>
+          <div class="select-group">
+            <label class="select-label" for="gradeSelect">🏷️ 年級</label>
+            <select id="gradeSelect" class="comic-select"></select>
+          </div>
+          <button id="btnQuizCurrentFilter" type="button" class="comic-btn btn-accent-sm" title="用目前篩選出的單字直接測驗">🎯 測驗此範圍</button>
+        </div>
+      </section>
+
+      <!-- Cards Container -->
+      <div id="cardsGrid" class="cards-single">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- Empty State -->
+      <div id="emptyState" class="empty-card hidden">
+        <img src="assets/chick-avatar.webp" alt="黃色小雞頭像" class="empty-avatar" width="96" height="96" />
+        <p class="empty-title">啾？找不到符合條件的單字！</p>
+        <p class="empty-desc">試著清空搜尋關鍵字、關閉「跳過已標記」，或切回全部主題。</p>
+        <button id="btnResetFilters" type="button" class="comic-btn btn-primary">重設篩選條件</button>
+      </div>
+
+      <!-- Pager Bar -->
+      <div id="pagerBar" class="pager-bar">
+        <div class="pager-actions">
+          <button id="btnPrev" type="button" class="comic-btn btn-white-sm">← 上一個</button>
+          <button id="btnNext" type="button" class="comic-btn btn-primary-sm">下一個 →</button>
+          <button id="btnRandom" type="button" class="comic-btn btn-white-sm" title="隨機抽一個單字">🎲 隨機</button>
+        </div>
+        <div class="pager-meta">
+          <span id="resultSummary">第 1 / 2,399 字</span>
+          <label class="jump-label">
+            <span>跳至</span>
+            <input id="jumpInput" type="number" min="1" value="1" class="jump-input" />
+          </label>
+          <span class="kbd-hint">（支援鍵盤 ← → 翻頁）</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- VIEW 3: MULTI-TYPE QUIZ VIEW (NO SPELLING) -->
+    <section id="quizView" class="view-section hidden">
+      <!-- Quiz Setup Screen -->
+      <div id="quizSetupCard" class="comic-panel">
+        <div class="panel-header halftone-yellow">
+          <div>
+            <h2 class="panel-title">🎯 多題型會考測驗（免拼字版）</h2>
+            <p class="panel-sub">自由挑選題型、課綱分級與主題範圍，答錯會自動加入「📌 需練習」錯題本！</p>
+          </div>
+          <img src="assets/chick-avatar.webp" alt="小雞考官" class="header-mini-avatar" width="52" height="52" />
+        </div>
+
+        <div class="quiz-setup-body">
+          <div class="setup-block">
+            <h3 class="setup-label">1. 選擇測驗題型（全部皆為選擇題，不考打字拼字）</h3>
+            <div class="quiz-type-grid" id="quizTypeGrid">
+              <button type="button" class="quiz-type-card active" data-qtype="mixed">
+                <span class="qtype-icon">🎲</span>
+                <span class="qtype-name">綜合混考（推薦）</span>
+                <span class="qtype-desc">隨機混合英翻中、中翻英、聽力與克漏字</span>
+              </button>
+              <button type="button" class="quiz-type-card" data-qtype="en2zh">
+                <span class="qtype-icon">📝</span>
+                <span class="qtype-name">英翻中辨義</span>
+                <span class="qtype-desc">看英文單字＋聽發音，選出正確中文意思</span>
+              </button>
+              <button type="button" class="quiz-type-card" data-qtype="zh2en">
+                <span class="qtype-icon">🔤</span>
+                <span class="qtype-name">中翻英選字</span>
+                <span class="qtype-desc">看中文意思與詞性，選出對應英文單字</span>
+              </button>
+              <button type="button" class="quiz-type-card" data-qtype="listening">
+                <span class="qtype-icon">🎧</span>
+                <span class="qtype-name">聽力辨字訓練</span>
+                <span class="qtype-desc">隱藏拼字、播放真人發音，選出聽到的字義</span>
+              </button>
+              <button type="button" class="quiz-type-card" data-qtype="cloze">
+                <span class="qtype-icon">📖</span>
+                <span class="qtype-name">情境克漏字</span>
+                <span class="qtype-desc">會考單題模擬：依句子前後文選出正確單字</span>
+              </button>
+              <button type="button" class="quiz-type-card" data-qtype="secondary">
+                <span class="qtype-icon">💡</span>
+                <span class="qtype-name">熟詞生義進階</span>
+                <span class="qtype-desc">挑戰一字多義與會考常考搭配用法</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="setup-row-2">
+            <div class="setup-block">
+              <label class="setup-label" for="quizScopeTier">2. 選擇出題範圍（分級／清單）</label>
+              <select id="quizScopeTier" class="comic-select full-width">
+                <option value="MOE2000">108 課綱 2,000 字（基礎 1200 + 進階 800）</option>
+                <option value="基礎 1200">基礎 1,200 字（會考聽讀說寫核心）</option>
+                <option value="進階 800">進階 800 字（會考閱讀理解）</option>
+                <option value="ALL">全部字庫（含會考補充 2,399 字）</option>
+                <option value="PRACTICE">📌 只考「需練習」錯題本</option>
+                <option value="FAV">⭐ 只考「收藏」清單</option>
+                <option value="FILTER">🔍 使用目前字卡頁的篩選結果</option>
+              </select>
+            </div>
+
+            <div class="setup-block">
+              <label class="setup-label" for="quizScopeTopic">3. 指定主題（可不限）</label>
+              <select id="quizScopeTopic" class="comic-select full-width"></select>
+            </div>
+          </div>
+
+          <div class="setup-footer">
+            <div class="count-picker" role="group" aria-label="題數選擇">
+              <span class="count-label">題數：</span>
+              <button type="button" class="count-btn active" data-qcount="10">10 題</button>
+              <button type="button" class="count-btn" data-qcount="20">20 題</button>
+              <button type="button" class="count-btn" data-qcount="30">30 題</button>
+            </div>
+            <div class="setup-start-wrap">
+              <span id="quizPoolInfo" class="pool-info">可用題庫：計算中…</span>
+              <button id="btnStartQuiz" type="button" class="comic-btn btn-primary btn-lg">🚀 開始測驗</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Quiz Runner Card -->
+      <div id="quizRunnerCard" class="comic-panel hidden">
+        <div class="panel-header halftone-yellow">
+          <div class="quiz-run-meta">
+            <span id="quizModeBadge" class="badge-pill badge-ink">綜合混考</span>
+            <span id="quizComboBadge" class="badge-pill badge-coral hidden">🔥 連對 0 題</span>
+          </div>
+          <div class="quiz-run-stats">
+            <span class="score-pill">得分：<strong id="quizScore">0</strong></span>
+            <span class="score-pill">進度：<strong id="quizProgress">1 / 10</strong></span>
+            <button id="btnQuitQuiz" type="button" class="comic-btn btn-white-sm">結束</button>
+          </div>
+        </div>
+        <div class="quiz-progress-bar-wrap">
+          <div id="quizProgressBar" class="quiz-progress-bar-fill" style="width: 0%"></div>
+        </div>
+        <div id="quizBody" class="quiz-body">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- VOICE SETTINGS MODAL -->
+  <div id="voiceModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="voiceModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="voiceModalTitle" class="modal-title">🎙️ 擬真語音設定</h3>
+        <button id="btnCloseVoice" type="button" class="comic-btn btn-close" aria-label="關閉">✕</button>
+      </div>
+      <p class="modal-desc">
+        單字優先播放<strong>真人字典美式發音</strong>；對話朗讀會自動挑選瀏覽器內最接近真人的 Natural / Neural 英文聲線（建議使用 Chrome / Edge / Safari）。
+      </p>
+      <div class="modal-stack">
+        <div class="voice-box box-mint">
+          <label for="voiceOwnerSelect" class="voice-label label-teal">🧑‍🎓 學生聲音（單字 / 問句 Q）</label>
+          <div class="voice-row">
+            <select id="voiceOwnerSelect" class="comic-select flex-1"></select>
+            <button id="btnTestOwnerVoice" type="button" class="comic-btn btn-white-sm">▶ 試聽</button>
+          </div>
+        </div>
+        <div class="voice-box box-cream">
+          <label for="voiceChickSelect" class="voice-label label-amber">🐥 黃色小雞聲音（吐槽回答 A）</label>
+          <div class="voice-row">
+            <select id="voiceChickSelect" class="comic-select flex-1"></select>
+            <button id="btnTestChickVoice" type="button" class="comic-btn btn-white-sm">▶ 試聽</button>
+          </div>
+        </div>
+        <div class="voice-box box-gray">
+          <div class="rate-head">
+            <label for="voiceRateRange" class="voice-label">朗讀語速</label>
+            <span id="voiceRateLabel" class="rate-val">0.95x</span>
+          </div>
+          <input id="voiceRateRange" type="range" min="0.7" max="1.25" step="0.05" value="0.95" class="rate-slider" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <span id="voiceCountNote" class="modal-note">正在偵測瀏覽器可用語音…</span>
+        <button id="btnResetVoice" type="button" class="comic-btn btn-white-sm">↺ 自動最佳化</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BACKUP / IMPORT PROGRESS MODAL -->
+  <div id="backupModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="backupModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="backupModalTitle" class="modal-title">💾 學習紀錄備份與還原</h3>
+        <button id="btnCloseBackup" type="button" class="comic-btn btn-close" aria-label="關閉">✕</button>
+      </div>
+      <p class="modal-desc">
+        你的「⭐ 收藏」、「📌 需練習」與「✅ 已學會」進度會自動保存在本機瀏覽器。換裝置或清除瀏覽紀錄前，可匯出 JSON 備份檔隨時還原。
+      </p>
+      <div class="backup-actions">
+        <button id="btnExportProgress" type="button" class="comic-btn btn-primary">⬇️ 匯出學習紀錄 (.json)</button>
+        <label class="comic-btn btn-mint file-btn">
+          ⬆️ 匯入還原紀錄 (.json)
+          <input id="importProgressInput" type="file" accept=".json" class="hidden" />
+        </label>
+      </div>
+      <div class="backup-danger">
+        <span class="modal-note">想全部重新開始？</span>
+        <button id="btnClearProgress" type="button" class="comic-btn btn-danger-sm">🗑️ 清空本機學習紀錄</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/quiz.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
