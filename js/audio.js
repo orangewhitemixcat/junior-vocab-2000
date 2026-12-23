@@ -1,11 +1,20 @@
 /**
- * 國中 2000 單字漫畫館｜雙層擬真語音引擎
- * - 單字：優先呼叫 dictionaryapi.dev 取得真人美式發音 MP3（自動快取）
- * - 例句／對話與備援：使用 Web Speech API 並依 Natural / Neural 權重挑選雙角色聲線
+ * 國中 2000 單字漫畫館｜清亮語音模型引擎
+ * - 預設（bright-tts）：統一採用瀏覽器最清亮高清晰女聲／自然人聲（Ana / Jenny / Aria / Emma / Google US / Samantha / Zoe）
+ *   並微調清亮音高（預設 1.12，小雞 1.20）與慢速 0.75x，避免低沉或慢速 MP3 含糊感。
+ * - 選用（dict-mp3）：單字優先播放 dictionaryapi.dev 真人美式發音 MP3，對話使用清亮語音模型。
  */
 (function () {
-  const STORAGE_VOICE_PREF = "jhVocab2000_voicePref_v2";
+  const STORAGE_VOICE_PREF = "jhVocab2000_voicePref_v3";
   const DEFAULT_RATE = 0.75;
+  const DEFAULT_PITCH = 1.12;
+  const DEFAULT_ENGINE = "bright-tts";
+
+  const PRESETS = {
+    bright: { pitch: 1.12, label: "☀️ 清亮活潑" },
+    crisp: { pitch: 1.22, label: "✨ 超清亮高音" },
+    standard: { pitch: 1.0, label: "🎙️ 標準原音" },
+  };
 
   let speechQueueActive = false;
   let activeAudioEl = null;
@@ -14,12 +23,23 @@
   let voicePrefs = loadVoicePrefs();
   let toastFn = () => {};
 
+  function defaultPrefs() {
+    return {
+      ownerURI: "",
+      chickURI: "",
+      rate: DEFAULT_RATE,
+      pitch: DEFAULT_PITCH,
+      engine: DEFAULT_ENGINE,
+      preset: "bright",
+    };
+  }
+
   function loadVoicePrefs() {
     try {
       const raw = localStorage.getItem(STORAGE_VOICE_PREF);
-      return raw ? JSON.parse(raw) : { ownerURI: "", chickURI: "", rate: DEFAULT_RATE };
+      return raw ? { ...defaultPrefs(), ...JSON.parse(raw) } : defaultPrefs();
     } catch {
-      return { ownerURI: "", chickURI: "", rate: DEFAULT_RATE };
+      return defaultPrefs();
     }
   }
 
@@ -77,32 +97,51 @@
     }
   }
 
-  function scoreVoice(v) {
+  /**
+   * 專為「清亮、清晰、不低沉」設計的語音模型評分
+   */
+  function scoreBrightVoice(v) {
     const name = (v.name || "").toLowerCase();
     const lang = (v.lang || "").toLowerCase();
     let score = 0;
-    if (lang === "en-us") score += 40;
-    else if (lang.startsWith("en-")) score += 25;
-    if (name.includes("natural")) score += 100;
-    if (name.includes("neural") || name.includes("online")) score += 80;
-    if (name.includes("enhanced") || name.includes("premium") || name.includes("siri")) score += 70;
-    if (name.includes("google us english")) score += 60;
-    if (name.includes("google uk english")) score += 50;
-    if (["aria", "jenny", "guy", "andrew", "ava"].some((k) => name.includes(k))) score += 35;
-    if (["samantha", "zoe", "evan", "daniel", "karen"].some((k) => name.includes(k))) score += 30;
-    if (name.includes("espeak") || name.includes("compact")) score -= 40;
-    if (!v.localService) score += 10;
+
+    if (lang === "en-us") score += 45;
+    else if (lang === "en-gb" || lang === "en-au" || lang === "en-ca") score += 30;
+    else if (lang.startsWith("en-")) score += 20;
+
+    // 高品質神經／自然引擎加權
+    if (name.includes("natural")) score += 110;
+    if (name.includes("neural") || name.includes("online")) score += 85;
+    if (name.includes("premium") || name.includes("enhanced") || name.includes("siri")) score += 75;
+
+    // 最清亮女聲／青春聲線（Edge / Chrome / Apple / Android）
+    if (["ana", "jenny", "aria", "emma", "ava", "michelle"].some((k) => name.includes(k))) score += 65;
+    if (name.includes("google us english")) score += 90;
+    if (name.includes("google uk english female")) score += 80;
+    if (["samantha", "zoe", "nicky", "allison", "karen", "tessa", "serena", "victoria", "zira"].some((k) => name.includes(k))) score += 55;
+    if (["en-us-x-sfg", "en-us-x-tpf", "en-us-x-iob"].some((k) => name.includes(k))) score += 60;
+    if (name.includes("female")) score += 35;
+
+    // 低沉男聲或機械／搞怪聲線降權（仍保留於選單，但不會預設自動選中）
+    if (["male", "david", "mark", "guy", "andrew", "daniel", "alex", "aaron", "brian", "george", "en-us-x-iol", "en-us-x-iom"].some((k) => name.includes(k))) {
+      score -= 45;
+    }
+    if (["espeak", "compact", "fred", "albert", "ralph", "bruce", "junior", "whisper", "zarvox", "trinoids", "boing", "bells", "bubbles", "cellos", "bad news", "good news", "bahh", "deranged", "hysterical", "pipe organ"].some((k) => name.includes(k))) {
+      score -= 120;
+    }
+    if (!v.localService) score += 12;
     return score;
   }
 
   function pickDefaultVoices(voices) {
     if (!voices.length) return { owner: null, chick: null };
-    const maleHints = ["guy", "andrew", "brian", "male", "daniel", "evan", "aaron", "alex", "david", "mark"];
-    const femaleHints = ["aria", "jenny", "ava", "emma", "female", "samantha", "zoe", "karen", "victoria", "zira"];
-    const owner = voices.find((v) => maleHints.some((h) => v.name.toLowerCase().includes(h))) || voices[0];
+    // 主聲線：最清亮標準美式女聲（如 Jenny / Aria / Google US English / Samantha / Zoe）
+    const owner = voices[0];
+    // 小雞聲線：優先挑更活潑年輕的清亮聲線（如 Ana / Emma / Ava / Google UK Female / Zoe）
+    const livelyHints = ["ana", "emma", "ava", "zoe", "michelle", "aria", "nicky", "karen", "uk english female", "zira"];
     const chick =
-      voices.find((v) => v.voiceURI !== owner.voiceURI && femaleHints.some((h) => v.name.toLowerCase().includes(h))) ||
-      voices.find((v) => v.voiceURI !== owner.voiceURI) ||
+      voices.find((v) => v.voiceURI !== owner.voiceURI && livelyHints.some((h) => v.name.toLowerCase().includes(h))) ||
+      voices.find((v) => v.voiceURI !== owner.voiceURI && scoreBrightVoice(v) >= 40) ||
       owner;
     return { owner, chick };
   }
@@ -118,18 +157,30 @@
     return role === "chick" ? defaults.chick : defaults.owner;
   }
 
-  function speakTextFallbackTTS(text, opts = {}) {
+  function getRolePitch(role, ownerVoice, chickVoice) {
+    const base = Number(voicePrefs.pitch || DEFAULT_PITCH);
+    if (role === "chick") {
+      const bump = ownerVoice && chickVoice && ownerVoice.voiceURI === chickVoice.voiceURI ? 0.1 : 0.06;
+      return Math.min(1.36, Number((base + bump).toFixed(2)));
+    }
+    return Math.max(0.85, Math.min(1.32, base));
+  }
+
+  function speakTextTTS(text, opts = {}) {
     if (!("speechSynthesis" in window)) {
       toastFn("目前瀏覽器不支援語音朗讀，建議使用 Chrome / Edge / Safari");
       return;
     }
     const role = opts.role || "owner";
-    const chosen = getRoleVoice(role);
+    const ownerVoice = getRoleVoice("owner");
+    const chickVoice = getRoleVoice("chick");
+    const chosen = role === "chick" ? chickVoice : ownerVoice;
+
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = (chosen && chosen.lang) || opts.lang || "en-US";
     if (chosen) utter.voice = chosen;
     utter.rate = opts.rate || voicePrefs.rate || DEFAULT_RATE;
-    utter.pitch = 1.0;
+    utter.pitch = getRolePitch(role, ownerVoice, chickVoice);
     if (opts.btn) {
       opts.btn.classList.add("pulse-ring");
       utter.onend = () => opts.btn.classList.remove("pulse-ring");
@@ -146,7 +197,10 @@
     stopSpeech();
     const targetRate = opts.rate || voicePrefs.rate || DEFAULT_RATE;
     const isSingleWord = opts.isWord || (!String(text).includes(" ") && String(text).length < 28);
-    if (isSingleWord) {
+
+    // 只有當使用者主動切換至「字典真人錄音優先」時，單字才走外部 MP3；
+    // 預設 bright-tts 直接使用最清亮的語音模型，單字與對話音色一致且清脆！
+    if (isSingleWord && voicePrefs.engine === "dict-mp3") {
       if (opts.btn) opts.btn.classList.add("pulse-ring");
       const realUrl = await fetchRealWordAudioUrl(text);
       if (realUrl) {
@@ -161,7 +215,7 @@
           };
           audio.onerror = () => {
             activeAudioEl = null;
-            speakTextFallbackTTS(text, opts);
+            speakTextTTS(text, opts);
           };
           await audio.play();
           return;
@@ -171,7 +225,7 @@
       }
       if (opts.btn) opts.btn.classList.remove("pulse-ring");
     }
-    speakTextFallbackTTS(text, opts);
+    speakTextTTS(text, opts);
   }
 
   function speakDialogue(qText, aText, btn) {
@@ -197,13 +251,13 @@
       u1.lang = (ownerVoice && ownerVoice.lang) || "en-US";
       if (ownerVoice) u1.voice = ownerVoice;
       u1.rate = rate;
-      u1.pitch = 1.0;
+      u1.pitch = getRolePitch("owner", ownerVoice, chickVoice);
     }
     if (u2) {
       u2.lang = (chickVoice && chickVoice.lang) || "en-US";
       if (chickVoice) u2.voice = chickVoice;
       u2.rate = rate;
-      u2.pitch = ownerVoice && chickVoice && ownerVoice.voiceURI === chickVoice.voiceURI ? 1.06 : 1.0;
+      u2.pitch = getRolePitch("chick", ownerVoice, chickVoice);
     }
 
     const finish = () => {
@@ -241,17 +295,42 @@
       .replace(/'/g, "&#39;");
   }
 
+  function syncVoiceControlsUI() {
+    document.querySelectorAll("#voiceEngineRow [data-vengine]").forEach((btn) => {
+      btn.classList.toggle("active", btn.getAttribute("data-vengine") === voicePrefs.engine);
+    });
+    document.querySelectorAll("#voicePresetRow [data-vpreset]").forEach((btn) => {
+      btn.classList.toggle("active", btn.getAttribute("data-vpreset") === voicePrefs.preset);
+    });
+    const pitchInput = document.getElementById("voicePitchRange");
+    const pitchLabel = document.getElementById("voicePitchLabel");
+    if (pitchInput && pitchLabel) {
+      const p = Number(voicePrefs.pitch || DEFAULT_PITCH);
+      pitchInput.value = String(p);
+      pitchLabel.textContent = p.toFixed(2);
+    }
+    const rateInput = document.getElementById("voiceRateRange");
+    const rateLabel = document.getElementById("voiceRateLabel");
+    if (rateInput && rateLabel) {
+      const r = Number(voicePrefs.rate || DEFAULT_RATE);
+      rateInput.value = String(r);
+      rateLabel.textContent = `${r.toFixed(2)}x`;
+    }
+  }
+
   function refreshVoiceList() {
     if (!("speechSynthesis" in window)) return;
     const raw = window.speechSynthesis.getVoices() || [];
     availableEnVoices = raw
       .filter((v) => (v.lang || "").toLowerCase().startsWith("en"))
-      .sort((a, b) => scoreVoice(b) - scoreVoice(a));
+      .sort((a, b) => scoreBrightVoice(b) - scoreBrightVoice(a));
 
     const note = document.getElementById("voiceCountNote");
     const ownerSel = document.getElementById("voiceOwnerSelect");
     const chickSel = document.getElementById("voiceChickSelect");
     if (!ownerSel || !chickSel) return;
+
+    syncVoiceControlsUI();
 
     if (!availableEnVoices.length) {
       if (note) note.textContent = "目前未偵測到英文語音，將使用系統預設發音。";
@@ -266,7 +345,8 @@
 
     const optionsHtml = availableEnVoices
       .map((v) => {
-        const tag = scoreVoice(v) >= 100 ? " ★自然人聲" : scoreVoice(v) >= 70 ? " ·高品質" : "";
+        const s = scoreBrightVoice(v);
+        const tag = s >= 140 ? " ★清亮推薦" : s >= 90 ? " ·清晰" : "";
         return `<option value="${escapeHtml(v.voiceURI)}">${escapeHtml(v.name)} (${escapeHtml(v.lang)})${tag}</option>`;
       })
       .join("");
@@ -276,14 +356,7 @@
     ownerSel.value = voicePrefs.ownerURI || (defaults.owner ? defaults.owner.voiceURI : "");
     chickSel.value = voicePrefs.chickURI || (defaults.chick ? defaults.chick.voiceURI : "");
 
-    const rateInput = document.getElementById("voiceRateRange");
-    const rateLabel = document.getElementById("voiceRateLabel");
-    if (rateInput && rateLabel) {
-      const r = Number(voicePrefs.rate || DEFAULT_RATE);
-      rateInput.value = String(r);
-      rateLabel.textContent = `${r.toFixed(2)}x`;
-    }
-    if (note) note.textContent = `已偵測 ${availableEnVoices.length} 個英文語音`;
+    if (note) note.textContent = `已偵測 ${availableEnVoices.length} 個英文聲線（已優先排入清亮聲線）`;
   }
 
   function initAudioUI(onToast) {
@@ -294,6 +367,7 @@
         window.speechSynthesis.onvoiceschanged = refreshVoiceList;
       }
     }
+    syncVoiceControlsUI();
 
     const modal = document.getElementById("voiceModal");
     document.getElementById("btnOpenVoice").addEventListener("click", () => {
@@ -305,6 +379,28 @@
       if (e.target === modal) modal.classList.add("hidden");
     });
 
+    document.getElementById("voiceEngineRow").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-vengine]");
+      if (!btn) return;
+      voicePrefs.engine = btn.getAttribute("data-vengine");
+      saveVoicePrefs();
+      syncVoiceControlsUI();
+      toastFn(voicePrefs.engine === "bright-tts" ? "已切換為清亮語音模型 ✨" : "已切換為字典真人錄音優先 📖");
+    });
+
+    document.getElementById("voicePresetRow").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-vpreset]");
+      if (!btn) return;
+      const key = btn.getAttribute("data-vpreset");
+      const preset = PRESETS[key];
+      if (!preset) return;
+      voicePrefs.preset = key;
+      voicePrefs.pitch = preset.pitch;
+      saveVoicePrefs();
+      syncVoiceControlsUI();
+      speakText("Good morning! Let's practice clear English together!", { role: "owner" });
+    });
+
     document.getElementById("voiceOwnerSelect").addEventListener("change", (e) => {
       voicePrefs.ownerURI = e.target.value;
       saveVoicePrefs();
@@ -313,22 +409,28 @@
       voicePrefs.chickURI = e.target.value;
       saveVoicePrefs();
     });
+    document.getElementById("voicePitchRange").addEventListener("input", (e) => {
+      voicePrefs.pitch = parseFloat(e.target.value) || DEFAULT_PITCH;
+      voicePrefs.preset = "";
+      saveVoicePrefs();
+      syncVoiceControlsUI();
+    });
     document.getElementById("voiceRateRange").addEventListener("input", (e) => {
       voicePrefs.rate = parseFloat(e.target.value) || DEFAULT_RATE;
-      document.getElementById("voiceRateLabel").textContent = `${voicePrefs.rate.toFixed(2)}x`;
       saveVoicePrefs();
+      syncVoiceControlsUI();
     });
     document.getElementById("btnTestOwnerVoice").addEventListener("click", (e) => {
-      speakText("Are you ready to review junior high English vocabulary?", { role: "owner", btn: e.currentTarget });
+      speakText("Apple. Are you ready to review junior high English vocabulary?", { role: "owner", btn: e.currentTarget });
     });
     document.getElementById("btnTestChickVoice").addEventListener("click", (e) => {
-      speakText("Only if there are snacks waiting after this quiz!", { role: "chick", btn: e.currentTarget });
+      speakText("Yes! Bright, clear, and easy to follow!", { role: "chick", btn: e.currentTarget });
     });
     document.getElementById("btnResetVoice").addEventListener("click", () => {
-      voicePrefs = { ownerURI: "", chickURI: "", rate: DEFAULT_RATE };
+      voicePrefs = defaultPrefs();
       saveVoicePrefs();
       refreshVoiceList();
-      toastFn("已重設為 0.75x 慢速清晰自然英文聲線！");
+      toastFn("已重設為最清亮女聲模型（清亮度 1.12 · 語速 0.75x）！");
     });
   }
 

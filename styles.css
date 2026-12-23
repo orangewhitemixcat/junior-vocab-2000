@@ -1511,9 +1511,16 @@ body {
   border: 2px solid var(--ink);
 }
 
+.box-sky   { background: var(--sky-light); }
 .box-mint  { background: var(--teal-light); }
 .box-cream { background: var(--chick-pale); }
 .box-gray  { background: var(--gray-bg); }
+
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 
 .voice-label {
   display: block;
