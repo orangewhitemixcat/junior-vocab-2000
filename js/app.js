@@ -580,7 +580,7 @@
       } else if (action === "speak-word") {
         window.AudioEngine.speakText(wordObj.word, { isWord: true, role: "owner", btn });
       } else if (action === "speak-slow") {
-        window.AudioEngine.speakText(wordObj.word, { isWord: true, role: "owner", rate: 0.68, btn });
+        window.AudioEngine.speakText(wordObj.word, { isWord: true, role: "owner", rate: 0.58, btn });
       } else if (action === "speak-cq") {
         window.AudioEngine.speakText(wordObj.commonQEn, { role: "owner", btn });
       } else if (action === "speak-ca") {

@@ -4,7 +4,8 @@
  * - 例句／對話與備援：使用 Web Speech API 並依 Natural / Neural 權重挑選雙角色聲線
  */
 (function () {
-  const STORAGE_VOICE_PREF = "jhVocab2000_voicePref_v1";
+  const STORAGE_VOICE_PREF = "jhVocab2000_voicePref_v2";
+  const DEFAULT_RATE = 0.75;
 
   let speechQueueActive = false;
   let activeAudioEl = null;
@@ -16,9 +17,9 @@
   function loadVoicePrefs() {
     try {
       const raw = localStorage.getItem(STORAGE_VOICE_PREF);
-      return raw ? JSON.parse(raw) : { ownerURI: "", chickURI: "", rate: 0.95 };
+      return raw ? JSON.parse(raw) : { ownerURI: "", chickURI: "", rate: DEFAULT_RATE };
     } catch {
-      return { ownerURI: "", chickURI: "", rate: 0.95 };
+      return { ownerURI: "", chickURI: "", rate: DEFAULT_RATE };
     }
   }
 
@@ -127,7 +128,7 @@
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = (chosen && chosen.lang) || opts.lang || "en-US";
     if (chosen) utter.voice = chosen;
-    utter.rate = opts.rate || voicePrefs.rate || 0.95;
+    utter.rate = opts.rate || voicePrefs.rate || DEFAULT_RATE;
     utter.pitch = 1.0;
     if (opts.btn) {
       opts.btn.classList.add("pulse-ring");
@@ -143,6 +144,7 @@
       return;
     }
     stopSpeech();
+    const targetRate = opts.rate || voicePrefs.rate || DEFAULT_RATE;
     const isSingleWord = opts.isWord || (!String(text).includes(" ") && String(text).length < 28);
     if (isSingleWord) {
       if (opts.btn) opts.btn.classList.add("pulse-ring");
@@ -150,7 +152,8 @@
       if (realUrl) {
         try {
           const audio = new Audio(realUrl);
-          audio.playbackRate = opts.rate && opts.rate < 0.85 ? 0.72 : 1.0;
+          if ("preservesPitch" in audio) audio.preservesPitch = true;
+          audio.playbackRate = Math.max(0.55, Math.min(1.2, targetRate));
           activeAudioEl = audio;
           audio.onended = () => {
             activeAudioEl = null;
@@ -186,19 +189,20 @@
 
     const ownerVoice = getRoleVoice("owner");
     const chickVoice = getRoleVoice("chick");
+    const rate = voicePrefs.rate || DEFAULT_RATE;
     const u1 = qText ? new SpeechSynthesisUtterance(qText) : null;
     const u2 = aText ? new SpeechSynthesisUtterance(aText) : null;
 
     if (u1) {
       u1.lang = (ownerVoice && ownerVoice.lang) || "en-US";
       if (ownerVoice) u1.voice = ownerVoice;
-      u1.rate = voicePrefs.rate || 0.95;
+      u1.rate = rate;
       u1.pitch = 1.0;
     }
     if (u2) {
       u2.lang = (chickVoice && chickVoice.lang) || "en-US";
       if (chickVoice) u2.voice = chickVoice;
-      u2.rate = Math.min(1.25, (voicePrefs.rate || 0.95) + 0.03);
+      u2.rate = rate;
       u2.pitch = ownerVoice && chickVoice && ownerVoice.voiceURI === chickVoice.voiceURI ? 1.06 : 1.0;
     }
 
@@ -212,7 +216,7 @@
         if (!speechQueueActive) return;
         setTimeout(() => {
           if (speechQueueActive) window.speechSynthesis.speak(u2);
-        }, 240);
+        }, 380);
       };
       u2.onend = finish;
       u2.onerror = finish;
@@ -275,8 +279,9 @@
     const rateInput = document.getElementById("voiceRateRange");
     const rateLabel = document.getElementById("voiceRateLabel");
     if (rateInput && rateLabel) {
-      rateInput.value = String(voicePrefs.rate || 0.95);
-      rateLabel.textContent = `${Number(voicePrefs.rate || 0.95).toFixed(2)}x`;
+      const r = Number(voicePrefs.rate || DEFAULT_RATE);
+      rateInput.value = String(r);
+      rateLabel.textContent = `${r.toFixed(2)}x`;
     }
     if (note) note.textContent = `已偵測 ${availableEnVoices.length} 個英文語音`;
   }
@@ -309,7 +314,7 @@
       saveVoicePrefs();
     });
     document.getElementById("voiceRateRange").addEventListener("input", (e) => {
-      voicePrefs.rate = parseFloat(e.target.value) || 0.95;
+      voicePrefs.rate = parseFloat(e.target.value) || DEFAULT_RATE;
       document.getElementById("voiceRateLabel").textContent = `${voicePrefs.rate.toFixed(2)}x`;
       saveVoicePrefs();
     });
@@ -320,10 +325,10 @@
       speakText("Only if there are snacks waiting after this quiz!", { role: "chick", btn: e.currentTarget });
     });
     document.getElementById("btnResetVoice").addEventListener("click", () => {
-      voicePrefs = { ownerURI: "", chickURI: "", rate: 0.95 };
+      voicePrefs = { ownerURI: "", chickURI: "", rate: DEFAULT_RATE };
       saveVoicePrefs();
       refreshVoiceList();
-      toastFn("已重設為最佳自然英文聲線！");
+      toastFn("已重設為 0.75x 慢速清晰自然英文聲線！");
     });
   }
 

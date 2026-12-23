@@ -399,7 +399,7 @@
     const btnSlow = document.getElementById("btnQuizSpeakSlow");
     if (btnSlow) {
       btnSlow.addEventListener("click", (e) => {
-        window.AudioEngine.speakText(t.word, { isWord: true, role: "owner", rate: 0.68, btn: e.currentTarget });
+        window.AudioEngine.speakText(t.word, { isWord: true, role: "owner", rate: 0.58, btn: e.currentTarget });
       });
     }
     const btnHint = document.getElementById("btnShowClozeHint");
